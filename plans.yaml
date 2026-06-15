@@ -1,0 +1,101 @@
+# Default plans for Eli's stack.
+# Edit this file to add new providers/models or update limits empirically.
+# Reload at runtime with: limiter = RateLimiter.from_yaml("plans.yaml")
+
+# ============================================================
+# TOKEN ROUTER (api.tokenrouter.com)
+# ============================================================
+tokenrouter:
+  MiniMax-M3:
+    rpm: 300
+    tier: free
+    notes: "Empirically tested 2026-06-14: 300 RPM hard limit, NO rate limit headers. Sliding 60s window."
+  MiniMax-M2.5-highspeed:
+    rpm: 60
+    tpm: 1000000
+    tier: paid
+    notes: "Listed on tokenrouter; tune when used."
+
+# ============================================================
+# OPENROUTER (openrouter.ai) — free models get tight limits
+# ============================================================
+openrouter:
+  "nvidia/nemotron-3-ultra-550b-a55b:free":
+    rpm: 20
+    rpd: 200
+    tier: free
+  "nex-agi/nex-n2-pro:free":
+    rpm: 20
+    rpd: 200
+    tier: free
+  "minimax/MiniMax-M2.5-highspeed":
+    rpm: 60
+    tier: paid
+  # Catch-all for other free models on openrouter
+  "*:free":
+    rpm: 20
+    rpd: 200
+    tier: free
+    notes: "Default for any :free model on openrouter. Override per-model above."
+
+# ============================================================
+# MINIMAX (direct, minimax M2/M3)
+# ============================================================
+minimax:
+  MiniMax-M2.5-highspeed:
+    rpm: 60
+    tpm: 1000000
+    tier: paid
+  MiniMax-M3:
+    rpm: 60
+    tpm: 1000000
+    tier: paid
+
+# ============================================================
+# NVIDIA NIM (build.nvidia.com)
+# ============================================================
+nvidia:
+  nemotron-3-ultra-550b-a55b:
+    rpm: 40
+    tpm: 800000
+    tier: paid
+  nemotron-3-super:
+    rpm: 40
+    tpm: 800000
+    tier: paid
+  llama-49b:
+    rpm: 40
+    tpm: 800000
+    tier: paid
+
+# ============================================================
+# ZAI / GLM (z.ai)
+# ============================================================
+zai:
+  glm-5-turbo:
+    rpm: 10
+    tpm: 500000
+    tier: paid
+    notes: "Frequently rate-limited per Eli's experience; conservative cap."
+
+# ============================================================
+# OPENCODE GO (opencode.ai/zen)
+# ============================================================
+opencode-go:
+  deepseek-v4-flash:
+    rpm: 60
+    tpm: 500000
+    tier: paid
+  minimax-M3:
+    rpm: 60
+    tpm: 500000
+    tier: paid
+
+# ============================================================
+# LM STUDIO (local, no limit)
+# ============================================================
+lmstudio:
+  "*":
+    rpm: 999999
+    tier: local
+    notes: "Local model — no rate limit."
