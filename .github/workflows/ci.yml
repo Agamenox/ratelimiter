@@ -53,6 +53,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+
       - name: Compile all .py files
         run: |
           python -m compileall -q ratelimiter/ tests/ examples/ || true
