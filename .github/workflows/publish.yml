@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write  # for PyPI trusted publishing
 
 jobs:
   publish:
@@ -22,8 +21,9 @@ jobs:
       - name: Build sdist + wheel
         run: python -m build
       - name: Upload to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          # Uses PyPI trusted publishing — no API token needed
-          # https://docs.pypi.org/trusted-publishers/
-          print-comments: true
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          python -m twine upload dist/*
+          echo "✓ Published to https://pypi.org/project/ratelimiter/"
