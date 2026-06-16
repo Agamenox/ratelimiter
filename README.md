@@ -16,8 +16,10 @@ Multi-provider rate limiter for LLM API pipelines. Drop-in module that keeps you
 
 ## Install
 
+The PyPI package is published as **`agamenox-ratelimiter`** (the plain `ratelimiter` name is taken on PyPI since 2013). The Python import stays as `ratelimiter` — different names, same module.
+
 ```bash
-pip install ratelimiter
+pip install agamenox-ratelimiter
 # or, from source:
 git clone https://github.com/Agamenox/ratelimiter.git
 cd ratelimiter
@@ -99,6 +101,8 @@ Fields: `rpm` (required), `tpm`, `rpd`, `burst`, `tier` (`free|paid|enterprise|l
 | `minimax/M2.5-highspeed` | 60 | 1M | — | Conservative |
 | `opencode-go/*` | 60 | 500K | — | Conservative |
 | `lmstudio/*` | ∞ | — | — | Local |
+
+**Naming note:** PyPI package is `agamenox-ratelimiter`; Python import is `ratelimiter` (the module directory name). Use `pip install agamenox-ratelimiter` to install; `from ratelimiter import ...` to use.
 
 If you've measured a different limit, [open a rate-limit data issue](.github/ISSUE_TEMPLATE/rate_limit_data.md) so the registry stays honest.
 
