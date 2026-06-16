@@ -4,12 +4,14 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+  id-token: write  # for PyPI trusted publishing
+
 jobs:
   publish:
     name: Build + upload to PyPI
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write  # for PyPI trusted publishing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
