@@ -1,4 +1,5 @@
 # ratelimiter
+![PyPI version](https://img.shields.io/pypi/v/agamenox-ratelimiter.svg)
 
 [![CI](https://github.com/Agamenox/ratelimiter/actions/workflows/ci.yml/badge.svg)](https://github.com/Agamenox/ratelimiter/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Agamenox/ratelimiter/actions/workflows/codeql.yml/badge.svg)](https://github.com/Agamenox/ratelimiter/actions/workflows/codeql.yml)
