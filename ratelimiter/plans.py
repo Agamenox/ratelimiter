@@ -11,8 +11,10 @@ expressed as:
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+
+from dataclasses import asdict, dataclass
 from typing import Optional
+
 import yaml
 
 
@@ -30,6 +32,12 @@ class ProviderLimits:
     observed_window: Optional[int] = None      # seconds (60 typically)
 
     def __post_init__(self):
+        for name in ("rpm", "tpm", "rpd"):
+            value = getattr(self, name)
+            if value is None and name != "rpm":
+                continue
+            if type(value) is not int or value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
         if self.burst is None:
             self.burst = self.rpm
         if self.tier not in ("free", "paid", "enterprise", "local"):
@@ -52,7 +60,7 @@ class PlanRegistry:
                 self.set(prov, model, lim)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "PlanRegistry":
+    def from_dict(cls, data: dict) -> PlanRegistry:
         """Load from a nested dict {provider: {model: limits_dict}}."""
         reg = cls()
         for provider, models in data.items():
@@ -66,7 +74,7 @@ class PlanRegistry:
         return reg
 
     @classmethod
-    def from_yaml(cls, path: str) -> "PlanRegistry":
+    def from_yaml(cls, path: str) -> PlanRegistry:
         """Load from a YAML file. Format:
         ```
         tokenrouter:
