@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Reserve RPM, TPM and RPD atomically across synchronous and async callers.
+- Expire entries exactly at the window boundary and reject impossible estimates.
+- Share 429 cooldowns per provider and model even when the last retry fails.
+
+### Added
+- Reservation tickets with `reserve`, `reserve_async`, `refund`, `settle` and `reject`.
+- Remaining provider cooldown in `status()["retry_after"]` for configured plans.
+
+### Changed
+- Legacy `release` matches the calling task or thread and original token estimate.
+- Retry attempts share one waiting budget. Invalid estimates propagate, and
+  uncertain transport failures retain their charge. See [migration notes](references/api.md).
+
 ## [0.1.0] - 2026-06-14
 
 ### Added

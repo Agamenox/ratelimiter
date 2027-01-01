@@ -114,7 +114,8 @@ lim = RateLimiter.from_yaml("plans.yaml")      # or from_dict({...})
 
 # Sync
 ok = lim.acquire(provider, model, estimated_tokens=0, timeout=300)
-lim.release(provider, model, estimated_tokens=0)        # refund a slot
+if ok and cancelled_before_send:
+    lim.release(provider, model, estimated_tokens=0)
 status = lim.status(provider, model)                    # snapshot dict
 
 # Async
@@ -126,9 +127,18 @@ result = call_with_retry(lim, provider, model, fn, *args,
                          estimated_tokens_fn=None)
 ```
 
-Detects 429s from `urllib`, `requests`, `httpx`, and any object with
-`.status_code == 429`. Reads `Retry-After` and `X-RateLimit-*` headers when
-present.
+### Concurrent calls and provider cooldowns
+
+Use `reserve()` or `await reserve_async()` for work that can finish out of order.
+Store the returned ticket with the request. Use `refund(ticket)` for a
+cancellation before dispatch, `settle(ticket, actual_tokens)` for confirmed
+usage or `reject(ticket, retry_after)` for a temporary provider rejection.
+See the [reservation API and migration guide](references/api.md).
+
+The synchronous wrapper handles raised HTTP 429 errors and shares the pause
+across callers using the same limiter, provider and model. A different process
+or a different limiter has its own counters. Use `raise_for_status()` if your
+client returns HTTP error responses without raising.
 
 ## Documentation
 
@@ -140,7 +150,7 @@ present.
 ## Tests
 
 ```bash
-python tests/test_limiter.py        # 20 unit tests, < 0.5s, no network
+python -m unittest discover -s tests -v  # full offline suite
 python examples/integration_test.py # 5 real API calls to tokenrouter
 ```
 

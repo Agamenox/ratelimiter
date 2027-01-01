@@ -5,14 +5,21 @@ Run: python -m pytest tests/ -v
 or:  python tests/test_limiter.py
 """
 
-import sys, os, time, threading
+import os
+import sys
+import threading
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import unittest
 from unittest.mock import patch
-from ratelimiter import RateLimiter, ProviderLimits, PlanRegistry
-from ratelimiter.limiter import _Bucket
-from ratelimiter.wrappers import call_with_retry, RateLimitedHTTPError, parse_rate_limit_headers
+
+from ratelimiter import PlanRegistry, ProviderLimits, RateLimiter
+from ratelimiter.wrappers import (
+    RateLimitedHTTPError,
+    call_with_retry,
+    parse_rate_limit_headers,
+)
 
 
 class FakeClock:
@@ -52,58 +59,50 @@ class TestPlanRegistry(unittest.TestCase):
 
 
 class TestBucket(unittest.TestCase):
+    """Exercise real admissions, including the check and write, through the public API."""
+
+    def setUp(self):
+        self.clock = FakeClock(100.0)
+
+    def make_limiter(self, **limits):
+        return RateLimiter.from_dict({"p": {"m": limits}}, clock=self.clock, max_wait=0)
+
     def test_basic_consume(self):
-        b = _Bucket(ProviderLimits(rpm=3))
-        now = 100.0
-        for i in range(3):
-            ok, w = b.try_consume(now=now)
-            self.assertTrue(ok, f"call {i} should succeed")
-            b.commit(now=now)
-        ok, w = b.try_consume(now=now)
-        self.assertFalse(ok)
-        self.assertGreater(w, 0)
+        lim = self.make_limiter(rpm=3)
+        for _ in range(3):
+            self.assertTrue(lim.acquire("p", "m"))
+        self.assertFalse(lim.acquire("p", "m"))
 
     def test_window_slides(self):
-        b = _Bucket(ProviderLimits(rpm=2))
-        b.commit(now=100.0)
-        b.commit(now=110.0)
-        # 3rd call at t=110 → fail
-        ok, w = b.try_consume(now=110.0)
-        self.assertFalse(ok)
-        # At t=161, first call rolls off → ok
-        ok, w = b.try_consume(now=161.0)
-        self.assertTrue(ok)
+        lim = self.make_limiter(rpm=2)
+        self.assertTrue(lim.acquire("p", "m"))
+        self.clock.advance(10)
+        self.assertTrue(lim.acquire("p", "m"))
+        self.assertFalse(lim.acquire("p", "m"))
+        with patch("time.sleep", self.clock.advance):
+            self.assertTrue(lim.acquire("p", "m", timeout=51))
+        self.assertEqual(self.clock(), 160.0)
 
     def test_tpm(self):
-        b = _Bucket(ProviderLimits(rpm=100, tpm=100))
-        b.commit(tokens=60, now=100.0)
-        # 50 more tokens should fit (total 110 > 100)
-        ok, w = b.try_consume(tokens=50, now=100.0)
-        self.assertFalse(ok)
-        # 40 more should fit
-        ok, w = b.try_consume(tokens=40, now=100.0)
-        self.assertTrue(ok)
+        lim = self.make_limiter(rpm=100, tpm=100)
+        self.assertTrue(lim.acquire("p", "m", estimated_tokens=60))
+        self.assertFalse(lim.acquire("p", "m", estimated_tokens=50))
+        self.assertTrue(lim.acquire("p", "m", estimated_tokens=40))
 
     def test_rpd(self):
-        b = _Bucket(ProviderLimits(rpm=1000, rpd=3))
-        for i in range(3):
-            ok, w = b.try_consume(now=100.0)
-            self.assertTrue(ok)
-            b.commit(now=100.0)
-        # 4th same day → fail
-        ok, w = b.try_consume(now=100.0)
-        self.assertFalse(ok)
-        # After 24h → ok
-        ok, w = b.try_consume(now=100.0 + 86400 + 1)
-        self.assertTrue(ok)
+        lim = self.make_limiter(rpm=1000, rpd=3)
+        for _ in range(3):
+            self.assertTrue(lim.acquire("p", "m"))
+        self.assertFalse(lim.acquire("p", "m"))
+        self.clock.advance(86400)
+        self.assertTrue(lim.acquire("p", "m"))
 
     def test_refund(self):
-        b = _Bucket(ProviderLimits(rpm=2))
-        b.commit(now=100.0)
-        b.commit(now=100.0)
-        b.refund(now=100.0)
-        ok, w = b.try_consume(now=100.0)
-        self.assertTrue(ok)
+        lim = self.make_limiter(rpm=2)
+        self.assertTrue(lim.acquire("p", "m"))
+        self.assertTrue(lim.acquire("p", "m"))
+        lim.release("p", "m")
+        self.assertTrue(lim.acquire("p", "m"))
 
 
 class TestRateLimiter(unittest.TestCase):
@@ -169,9 +168,8 @@ class TestCallWithRetry(unittest.TestCase):
         lim = RateLimiter(reg)
         def always_429():
             raise RateLimitedHTTPError("nope", retry_after=0.0, status_code=429)
-        with patch("time.sleep", lambda s: None):
-            with self.assertRaises(RateLimitedHTTPError):
-                call_with_retry(lim, "p", "m", always_429, max_retries=2, base_backoff=0.0)
+        with patch("time.sleep", lambda s: None), self.assertRaises(RateLimitedHTTPError):
+            call_with_retry(lim, "p", "m", always_429, max_retries=2, base_backoff=0.0)
 
     def test_non_429_error_refunds_slot(self):
         reg = PlanRegistry()
@@ -212,8 +210,10 @@ class TestThreadSafety(unittest.TestCase):
             ok = lim.acquire("p", "m", timeout=1.0)
             results.append(ok)
         threads = [threading.Thread(target=worker) for _ in range(50)]
-        for t in threads: t.start()
-        for t in threads: t.join()
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
         # All should succeed (50 < 100 rpm)
         self.assertEqual(len(results), 50)
         self.assertTrue(all(results))
