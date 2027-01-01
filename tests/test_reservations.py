@@ -4,6 +4,7 @@ import asyncio
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
@@ -20,7 +21,7 @@ def limiter(rpm=10, **limits):
 
 class Reservations(unittest.TestCase):
     def rejection(self, headers):
-        error = HTTPError("https://example.invalid", 429, "wait", headers, None)
+        error = HTTPError("https://example.invalid", 429, "wait", headers, BytesIO())
         self.addCleanup(error.close)
         return error
 
